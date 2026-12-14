@@ -1,0 +1,11 @@
+name: ci
+# Facade: no logic, only composes real workflows.
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  rust:
+    uses: ./.github/workflows/_test-template.yml
+    with:
+      template: rust

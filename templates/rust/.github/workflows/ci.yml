@@ -1,0 +1,23 @@
+name: ci
+# Facade: no logic, only composes real workflows.
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  fmt:
+    uses: ./.github/workflows/_fmt.yml
+  lint:
+    uses: ./.github/workflows/_lint.yml
+  test:
+    uses: ./.github/workflows/_test.yml
+  build:
+    needs: [fmt, lint, test]
+    uses: ./.github/workflows/_build.yml
+  ci-ok:
+    # Single required check for the branch ruleset; add new jobs to `needs`.
+    needs: [fmt, lint, test, build]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}" = "false"

@@ -1,0 +1,27 @@
+name: _test-template
+# Real workflow: instantiate a template from this repo and run its checks.
+on:
+  workflow_call:
+    inputs:
+      template:
+        required: true
+        type: string
+jobs:
+  test-template:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-nix
+      - name: Instantiate
+        run: |
+          mkdir "$RUNNER_TEMP/proj" && cd "$RUNNER_TEMP/proj"
+          git init -q
+          nix flake init -t "$GITHUB_WORKSPACE#${{ inputs.template }}"
+          git add -A
+      - name: Check
+        working-directory: ${{ runner.temp }}/proj
+        run: |
+          nix flake check
+          nix develop -c just lint
+          nix develop -c just test
+          nix build
