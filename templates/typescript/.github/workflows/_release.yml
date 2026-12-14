@@ -1,0 +1,19 @@
+name: _release
+# Real workflow: opens/updates the release PR; tags and GitHub release on merge.
+# Uses a GitHub App token so the release PR triggers ci.yml and the tag
+# triggers cd.yml. Called by release.yml only.
+on: workflow_call
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@v3.4.0
+        with:
+          app-id: ${{ vars.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+      - uses: googleapis/release-please-action@v5.0.2
+        with:
+          token: ${{ steps.app.outputs.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

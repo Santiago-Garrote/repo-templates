@@ -1,0 +1,10 @@
+name: _test
+# Real workflow: runs the test suite. Called by facades only.
+on: workflow_call
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-nix
+      - run: nix develop -c just test

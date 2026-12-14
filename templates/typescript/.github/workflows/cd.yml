@@ -1,0 +1,13 @@
+name: cd
+# Facade: runs when release-please tags a release (or you push a v* tag by hand).
+# Facade: no logic, only composes real workflows.
+on:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    uses: ./.github/workflows/_build.yml
+  deploy:
+    needs: [build]
+    uses: ./.github/workflows/_deploy.yml
+    secrets: inherit

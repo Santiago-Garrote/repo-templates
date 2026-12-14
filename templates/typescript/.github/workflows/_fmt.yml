@@ -1,0 +1,10 @@
+name: _fmt
+# Real workflow: checks formatting. Called by facades only.
+on: workflow_call
+jobs:
+  fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: ./.github/actions/setup-nix
+      - run: nix develop -c just fmt-check

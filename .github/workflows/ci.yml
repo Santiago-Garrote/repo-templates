@@ -9,3 +9,7 @@ jobs:
     uses: ./.github/workflows/_test-template.yml
     with:
       template: rust
+  typescript:
+    uses: ./.github/workflows/_test-template.yml
+    with:
+      template: typescript
