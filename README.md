@@ -1,0 +1,111 @@
+# repo-templates
+
+Nix-ready project scaffolding. Every language gets the same CI/CD, hooks, branch rules and task API; a language only
+changes what the `just` commands run.
+
+## Use it
+
+```bash
+mkdir my-app && cd my-app && git init -b main
+nix run github:Santiago-Garrote/repo-templates -- rust    # or: typescript
+git add -A && git commit -m "chore: initial commit"
+gh repo create my-app --public --source . --push           # push BEFORE gh-setup
+nix develop -c just gh-setup                               # branch ruleset + release app credentials
+```
+
+Run it with no arguments to list languages. An optional second argument sets the target directory. It refuses to write
+into a directory that already has files (a lone `.git` is fine).
+
+Then replace the placeholder step in `.github/workflows/_deploy.yml` with your real deploy.
+
+## What you get
+
+| Command | Does |
+|---|---|
+| `just fmt` / `just fmt-check` | format / check formatting (treefmt) |
+| `just lint` | the language's linter and type checks |
+| `just test` | test suite |
+| `just build` | `nix build` |
+| `just run` | run the app |
+| `just gh-setup` | one-time repo setup (see below) |
+
+CI runs these same recipes through `nix develop`, so what passes locally passes in CI.
+
+### Workflows
+
+Every workflow does one thing. *Real* workflows (`_*.yml`) and the `setup-nix` action hold the logic; *facades* only
+choose triggers and order.
+
+| Facade | Trigger | Composes |
+|---|---|---|
+| `ci.yml` | PR, push to `main` | `_fmt`, `_lint`, `_test`, `_build`, then `ci-ok` |
+| `release.yml` | push to `main` | `_release` (release-please opens/updates the release PR) |
+| `cd.yml` | `v*` tag | `_build`, `_deploy` (placeholder) |
+
+### Branch rules
+
+`.github/rulesets/main.json`, applied by `just gh-setup`: no deletion or force pushes, linear history, PRs required
+(squash only, 0 approvals), branch must be up to date, and the single check `ci-ok` must pass. `ci-ok` depends on all CI
+jobs; add new jobs to its `needs`. Rulesets on private repos need GitHub Pro.
+
+PR titles must be conventional commits (`feat: ...`, `fix: ...`): squash merging turns them into the commits
+release-please reads.
+
+### Releases
+
+release-please opens a release PR from conventional commits. Merging it tags `vX.Y.Z`, which triggers `cd.yml`. It uses
+a GitHub App token so the release PR and the tag trigger workflows (the default `GITHUB_TOKEN` does not).
+
+### Dependencies
+
+`renovate.json` covers actions, flake inputs and lockfiles. Install the Renovate GitHub App once on your account with
+"All repositories".
+
+## One-time setup (per machine/account)
+
+1. Create a GitHub App (Settings → Developer settings → GitHub Apps): no webhook, repository permissions
+   **Contents: read & write** and **Pull requests: read & write**, installable on your account only. Generate a private
+   key and install the app on all repositories.
+2. Store the key outside any repo, e.g. `~/.secrets/release-app.pem` (`chmod 600`).
+3. Create `~/.config/repo-templates/env`:
+
+   ```
+   RELEASE_APP_ID=<app id>
+   RELEASE_APP_KEY_FILE=/home/you/.secrets/release-app.pem
+   ```
+
+`just gh-setup` reads that file (or the same variables from the environment), stores them as the
+`RELEASE_APP_ID` variable and `RELEASE_APP_PRIVATE_KEY` secret, and creates or updates the ruleset. It is safe to
+re-run. The first `release` run on a fresh repo fails because it starts before the credentials exist; later runs work.
+
+## Layout
+
+```
+common/                 shared by every language, written once
+  .github/              workflows, setup-nix action, ruleset
+  renovate.json, .envrc, .release-please-manifest.json
+  common.just           default, fmt, fmt-check, build, gh-setup
+  nix/common.nix        flake-parts module: treefmt, git-hooks, base dev shell
+languages/<lang>/       only what differs
+  justfile              `import 'common.just'` + lint, test, run
+  flake.nix             package, toolchain, language formatters/hooks
+  release-please-config.json, sources, lockfiles
+```
+
+The scaffolder (`flake.nix`) copies `common/`, then the language on top, and merges `.gitignore` entries. Derivation-backed
+`templates` are rejected by pure evaluation, so `nix flake init -t` is not used.
+
+## Add a language
+
+1. Create `languages/<lang>/` with a `flake.nix` that imports `./nix/common.nix`, defines `packages.default`, adds its
+   treefmt programs and hooks, and extends `devShells.base`.
+2. Add a `justfile` that starts with `import 'common.just'` and defines `lint`, `test` and `run`.
+3. Add `release-please-config.json` (set `release-type`, keep `"include-component-in-tag": false`) and a `.gitignore`.
+4. Make sure a fresh scaffold is a fixed point: `just fmt` should change nothing.
+5. Add a job for it in the root `.github/workflows/ci.yml`.
+
+Shared files (`common/`) are excluded from language formatters; keep them language-neutral.
+
+## Testing this repo
+
+The root `ci.yml` scaffolds each language into a temp directory and runs `nix flake check`, lint, test and build.
