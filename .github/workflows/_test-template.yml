@@ -1,5 +1,5 @@
 name: _test-template
-# Real workflow: instantiate a template from this repo and run its checks.
+# Real workflow: scaffold a language from this repo and run its checks.
 on:
   workflow_call:
     inputs:
@@ -16,7 +16,7 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/proj" && cd "$RUNNER_TEMP/proj"
           git init -q
-          nix flake init -t "$GITHUB_WORKSPACE#${{ inputs.template }}"
+          nix run "$GITHUB_WORKSPACE" -- "${{ inputs.template }}" .
           git add -A
       - name: Check
         working-directory: ${{ runner.temp }}/proj

@@ -1,0 +1,10 @@
+import 'common.just'
+
+lint:
+    cargo clippy --all-targets -- -D warnings
+
+test:
+    cargo test
+
+run *args:
+    cargo run -- {{args}}

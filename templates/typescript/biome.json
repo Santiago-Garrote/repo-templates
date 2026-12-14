@@ -1,6 +1,0 @@
-{
-	"files": {
-		"includes": ["src/**", "*.json", "!package-lock.json"]
-	},
-	"formatter": { "indentStyle": "space" }
-}

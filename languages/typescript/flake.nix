@@ -17,17 +17,7 @@
   outputs =
     inputs@{ flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-        "x86_64-darwin"
-        "aarch64-darwin"
-      ];
-
-      imports = [
-        inputs.treefmt-nix.flakeModule
-        inputs.git-hooks.flakeModule
-      ];
+      imports = [ ./nix/common.nix ];
 
       perSystem =
         { config, pkgs, ... }:
@@ -53,33 +43,23 @@
             '';
           };
 
-          # One formatter for every file type: `nix fmt` / `just fmt`
           treefmt = {
-            projectRootFile = "flake.nix";
+            # Biome also formats JSON: leave generated files alone.
             settings.global.excludes = [
               "package-lock.json"
-              ".github/rulesets/*"
             ];
-            programs = {
-              biome.enable = true;
-              nixfmt.enable = true;
-              yamlfmt.enable = true;
+            programs.biome = {
+              enable = true;
+              settings.formatter.indentStyle = "space";
             };
           };
 
-          # Pre-commit hooks, also run by `nix flake check`
-          pre-commit.settings.hooks = {
-            treefmt.enable = true;
-          };
-
           devShells.default = pkgs.mkShell {
+            inputsFrom = [ config.devShells.base ];
             packages = with pkgs; [
               nodejs
               biome
-              just
-              config.treefmt.build.wrapper
             ];
-            shellHook = config.pre-commit.installationScript;
           };
         };
     };

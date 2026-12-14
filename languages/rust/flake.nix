@@ -17,17 +17,7 @@
   outputs =
     inputs@{ flake-parts, ... }:
     flake-parts.lib.mkFlake { inherit inputs; } {
-      systems = [
-        "x86_64-linux"
-        "aarch64-linux"
-        "x86_64-darwin"
-        "aarch64-darwin"
-      ];
-
-      imports = [
-        inputs.treefmt-nix.flakeModule
-        inputs.git-hooks.flakeModule
-      ];
+      imports = [ ./nix/common.nix ];
 
       perSystem =
         { config, pkgs, ... }:
@@ -42,41 +32,31 @@
             cargoLock.lockFile = ./Cargo.lock;
           };
 
-          # One formatter for every file type: `nix fmt` / `just fmt`
-          treefmt = {
-            projectRootFile = "flake.nix";
-            programs = {
-              rustfmt.enable = true;
-              nixfmt.enable = true;
-              taplo.enable = true;
-              yamlfmt.enable = true;
-            };
+          treefmt.programs = {
+            rustfmt.enable = true;
+            taplo.enable = true;
           };
 
-          # Pre-commit hooks, also run by `nix flake check`
-          pre-commit.settings.hooks = {
-            treefmt.enable = true;
-            clippy = {
-              enable = true;
-              packageOverrides = {
-                cargo = pkgs.cargo;
-                clippy = pkgs.clippy;
-              };
+          pre-commit.settings.hooks.clippy = {
+            enable = true;
+            packageOverrides = {
+              cargo = pkgs.cargo;
+              clippy = pkgs.clippy;
             };
           };
 
           devShells.default = pkgs.mkShell {
-            inputsFrom = [ config.packages.default ];
+            inputsFrom = [
+              config.devShells.base
+              config.packages.default
+            ];
             packages = with pkgs; [
               cargo
               rustc
               clippy
               rustfmt
               rust-analyzer
-              just
-              config.treefmt.build.wrapper
             ];
-            shellHook = config.pre-commit.installationScript;
           };
         };
     };

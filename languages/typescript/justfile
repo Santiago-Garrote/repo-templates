@@ -1,0 +1,15 @@
+import 'common.just'
+
+[private]
+deps:
+    [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --ignore-scripts
+
+lint: deps
+    biome lint src
+    npm run --silent typecheck
+
+test: deps
+    npm test
+
+run *args: deps
+    node src/main.ts {{args}}

@@ -1,10 +1,7 @@
-# Unified task API. Same recipe names in every template, locally and in CI.
+# Shared task API. Language justfiles import this and add lint/test/run.
+# Same recipe names in every language, locally and in CI.
 default:
     @just --list
-
-[private]
-deps:
-    [ node_modules/.package-lock.json -nt package-lock.json ] || npm ci --ignore-scripts
 
 fmt:
     treefmt
@@ -12,18 +9,8 @@ fmt:
 fmt-check:
     treefmt --ci
 
-lint: deps
-    biome lint src
-    npm run --silent typecheck
-
-test: deps
-    npm test
-
 build:
     nix build
-
-run *args: deps
-    node src/main.ts {{args}}
 
 # One command to configure a new repo (needs `gh` auth, safe to re-run):
 # applies the branch ruleset and stores the release app credentials.

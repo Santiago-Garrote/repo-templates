@@ -1,5 +1,5 @@
 {
-  description = "Nix-ready project templates: one task API, CI/CD wired, hooks included";
+  description = "Nix-ready project scaffolding: one task API, CI/CD wired, hooks included";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
@@ -13,38 +13,47 @@
         "aarch64-darwin"
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
+      languages = builtins.attrNames (builtins.readDir ./languages);
     in
     {
-      templates = {
-        rust = {
-          path = ./templates/rust;
-          description = "Rust: nixpkgs build, treefmt, git-hooks, just API, GitHub Actions CI/CD";
+      # nix run github:<you>/repo-templates -- <language> [dir]
+      packages = forAllSystems (pkgs: {
+        default = pkgs.writeShellApplication {
+          name = "repo-templates";
+          runtimeInputs = [
+            pkgs.coreutils
+            pkgs.findutils
+            pkgs.rsync
+          ];
+          text = ''
+            usage() { echo "usage: repo-templates <${builtins.concatStringsSep "|" languages}> [dir]" >&2; exit 2; }
+            [ $# -ge 1 ] || usage
+            lang=$1
+            dir=''${2:-.}
+            common=${./common}
+            langdir=${./languages}/$lang
+            [ -d "$langdir" ] || usage
+            mkdir -p "$dir"
+            # Refuse to touch a directory that already has content (a lone .git is fine).
+            if [ -n "$(find "$dir" -mindepth 1 -maxdepth 1 ! -name .git -print -quit)" ]; then
+              echo "$dir is not empty" >&2
+              exit 1
+            fi
+            chmod_flags=("--chmod=Du+rwx,Fu+rw,go+rX")
+            # Shared scaffolding first, then the language on top; .gitignore entries are merged.
+            rsync -r "''${chmod_flags[@]}" "$common/" "$dir/"
+            rsync -r "''${chmod_flags[@]}" --exclude=/.gitignore "$langdir/" "$dir/"
+            [ ! -f "$langdir/.gitignore" ] || cat "$langdir/.gitignore" >> "$dir/.gitignore"
+            echo "scaffolded $lang into $dir"
+          '';
         };
-        typescript = {
-          path = ./templates/typescript;
-          description = "TypeScript: lockfile-based Nix build, Biome, just API, GitHub Actions CI/CD";
-        };
-        default = self.templates.rust;
-      };
+      });
 
-      # Files that must be identical in every template (CI, rulesets, renovate).
-      checks = forAllSystems (pkgs: {
-        shared-files-in-sync =
-          pkgs.runCommand "shared-files-in-sync"
-            {
-              nativeBuildInputs = [ pkgs.diffutils ];
-            }
-            ''
-              cd ${./templates}
-              for t in */; do
-                t=''${t%/}
-                [ "$t" = rust ] && continue
-                for p in .github renovate.json .envrc; do
-                  diff -r "rust/$p" "$t/$p" || { echo "$t/$p drifted from rust/$p"; exit 1; }
-                done
-              done
-              touch $out
-            '';
+      apps = forAllSystems (pkgs: {
+        default = {
+          type = "app";
+          program = nixpkgs.lib.getExe self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+        };
       });
     };
 }
