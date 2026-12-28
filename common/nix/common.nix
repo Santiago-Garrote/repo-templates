@@ -40,6 +40,7 @@
       devShells.base = pkgs.mkShell {
         packages = [
           pkgs.just
+          pkgs.age
           config.treefmt.build.wrapper
         ];
         shellHook = config.pre-commit.installationScript;

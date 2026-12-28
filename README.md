@@ -56,6 +56,22 @@ release-please reads.
 release-please opens a release PR from conventional commits. Merging it tags `vX.Y.Z`, which triggers `cd.yml`. It uses
 a GitHub App token so the release PR and the tag trigger workflows (the default `GITHUB_TOKEN` does not).
 
+### Secrets
+
+Everything a repo needs that is not in git (an `.env`, a credential file) is committed **encrypted** under `secrets/`,
+so deleting the repo, cloning it and running `direnv allow` brings it all back. It is encrypted to one master age key
+(managed by `~/.dotfiles/scripts/bootstrap`); `.envrc` runs `use secrets`, a direnv function from the dotfiles that is a
+no-op on a machine without it.
+
+- `secrets/env.age`: dotenv text (`KEY="value"`), exported into the environment, never written to disk.
+  `just secrets-edit` creates or edits it.
+- `secrets/files/<path>.age`: restored to `<path>` (mode 600) when `<path>` is gitignored. `just secrets-add-file <path>`.
+- `just secrets-rekey` re-encrypts everything after the master key changes.
+- `secrets/recipients.txt` holds the **public** key and is committed.
+
+This repo may be public: the ciphertext stays in git history forever, so the master key passphrase must be strong.
+Without the key, `direnv allow` prints a warning and the shell loads without the secrets.
+
 ### Dependencies
 
 `renovate.json` covers actions, flake inputs and lockfiles. Install the Renovate GitHub App once on your account with
