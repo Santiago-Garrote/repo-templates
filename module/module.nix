@@ -46,6 +46,7 @@
         packages = [
           pkgs.just
           pkgs.age
+          pkgs.gh
           inputs.agenix.packages.${system}.default
           config.treefmt.build.wrapper
         ];
