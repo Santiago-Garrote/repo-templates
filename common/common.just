@@ -36,11 +36,18 @@ gh-setup:
       sed 's|"enforcement": "active",|&\n  "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request"}],|' \
         .github/rulesets/main.json > "$rules"
     fi
-    id=$(gh api repos/{owner}/{repo}/rulesets --jq '.[] | select(.name=="main") | .id')
-    if [ -n "$id" ]; then
-      gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input "$rules" >/dev/null
-    else
-      gh api -X POST repos/{owner}/{repo}/rulesets --input "$rules" >/dev/null
+    apply_ruleset() {
+      local id
+      id=$(gh api repos/{owner}/{repo}/rulesets --jq '.[] | select(.name=="main") | .id')
+      if [ -n "$id" ]; then
+        gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input "$rules" >/dev/null
+      else
+        gh api -X POST repos/{owner}/{repo}/rulesets --input "$rules" >/dev/null
+      fi
+    }
+    if ! out=$(apply_ruleset 2>&1); then
+      echo "Branch ruleset NOT applied: $out" >&2
+      echo "  Rulesets need a public repo or GitHub Pro. The rest of the setup is done." >&2
     fi
     gh variable set REPO_CONFIGURED --body true
     echo "repo configured"
