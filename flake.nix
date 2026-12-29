@@ -33,10 +33,11 @@
             pkgs.rsync
           ];
           text = ''
-            usage() { echo "usage: repo-templates <${builtins.concatStringsSep "|" languages}> [dir]" >&2; exit 2; }
+            usage() { echo "usage: repo-templates <${builtins.concatStringsSep "|" languages}> [dir] [name]" >&2; exit 2; }
             [ $# -ge 1 ] || usage
             lang=$1
             dir=''${2:-.}
+            name_arg=''${3:-}
             common=${./common}
             langdir=${./languages}/$lang
             [ -d "$langdir" ] || usage
@@ -52,6 +53,17 @@
             rsync -r "''${chmod_flags[@]}" --exclude=/.gitignore "$langdir/" "$dir/"
             [ ! -f "$langdir/.gitignore" ] || cat "$langdir/.gitignore" >> "$dir/.gitignore"
             sed -i "s|${upstream}|${source}|" "$dir/flake.nix"
+            # Name the project after its directory (or the third argument) instead of the placeholder "app".
+            name=''${name_arg:-$(basename "$(realpath "$dir")")}
+            name=$(printf "%s" "''${name,,}" | tr -c "a-z0-9_-" "-")
+            [[ $name =~ ^[a-z][a-z0-9_-]*$ ]] || name=app
+            if [ "$name" != app ]; then
+              find "$dir" -type f \( -name Cargo.toml -o -name Cargo.lock -o -name package.json \
+                -o -name package-lock.json -o -name release-please-config.json \) -exec sed -i -E \
+                -e "s/^name = \"app\"/name = \"$name\"/" \
+                -e "s/\"name\": \"app\"/\"name\": \"$name\"/" \
+                -e "s/\"package-name\": \"app\"/\"package-name\": \"$name\"/" {} +
+            fi
             echo "scaffolded $lang into $dir"
           '';
         };
