@@ -14,6 +14,13 @@
       ];
       forAllSystems = f: nixpkgs.lib.genAttrs systems (system: f nixpkgs.legacyPackages.${system});
       languages = builtins.attrNames (builtins.readDir ./languages);
+      # A fork scaffolds projects that depend on its own module; a local checkout keeps the default.
+      upstream = "github:Santiago-Garrote/repo-templates";
+      source =
+        if self.sourceInfo ? owner && self.sourceInfo ? repo then
+          "github:${self.sourceInfo.owner}/${self.sourceInfo.repo}"
+        else
+          upstream;
     in
     {
       # nix run github:<you>/repo-templates -- <language> [dir]
@@ -44,6 +51,7 @@
             rsync -r "''${chmod_flags[@]}" "$common/" "$dir/"
             rsync -r "''${chmod_flags[@]}" --exclude=/.gitignore "$langdir/" "$dir/"
             [ ! -f "$langdir/.gitignore" ] || cat "$langdir/.gitignore" >> "$dir/.gitignore"
+            sed -i "s|${upstream}|${source}|" "$dir/flake.nix"
             echo "scaffolded $lang into $dir"
           '';
         };

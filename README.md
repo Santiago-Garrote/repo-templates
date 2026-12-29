@@ -13,6 +13,9 @@ gh repo create my-app --public --source . --push           # push BEFORE gh-setu
 nix develop -c just gh-setup                               # branch ruleset + release app credentials
 ```
 
+**Forking:** run the scaffolder from your fork (`nix run github:<you>/repo-templates -- rust`) and the generated
+project depends on your fork's `module/`, not on the original. Elsewhere, change the owner in the root `flake.nix`.
+
 Run it with no arguments to list languages. An optional second argument sets the target directory. It refuses to write
 into a directory that already has files (a lone `.git` is fine).
 
