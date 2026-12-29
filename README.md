@@ -59,9 +59,11 @@ a GitHub App token so the release PR and the tag trigger workflows (the default 
 ### Secrets
 
 Everything a repo needs that is not in git (an `.env`, a credential file) is committed **encrypted** under `secrets/`,
-so deleting the repo, cloning it and running `direnv allow` brings it all back. It is encrypted with [agenix](https://github.com/ryantm/agenix) to one master age key
-(managed by `~/.dotfiles/scripts/bootstrap`); `.envrc` runs `use secrets`, a direnv function from the dotfiles that is a
-no-op on a machine without it.
+so deleting the repo, cloning it and running `direnv allow` brings it all back. It is encrypted with [agenix](https://github.com/ryantm/agenix) to your age key. `.envrc` sources
+`secrets/use-secrets.sh`, which decrypts everything on `direnv allow`.
+
+One-time per machine: `mkdir -p ~/.config/age && age-keygen -o ~/.config/age/key.txt` (or point `AGE_KEY_FILE` at an
+existing key), and keep a backup of that file: without it the secrets cannot be recovered.
 
 - `secrets/env.age`: dotenv text (`KEY="value"`), exported into the environment, never written to disk.
   `just secrets-edit` creates or edits it.
@@ -69,9 +71,9 @@ no-op on a machine without it.
 - `secrets/files/<path>.age`: restored to `<path>` (mode 600) when `<path>` is gitignored. `just secrets-add-file <path>`.
 - `just secrets-rekey` re-encrypts everything after the master key changes.
 - `secrets/recipients.txt` holds the **public** key and is committed; `secrets/agenix-rules.nix` reads it. The files are
-  plain age files, so `age -d` and the dotfiles `use secrets` helper decrypt them.
+  plain age files, so `age -d -i ~/.config/age/key.txt <file>` decrypts them.
 
-This repo may be public: the ciphertext stays in git history forever, so the master key passphrase must be strong.
+A repo may be public: the ciphertext stays in git history forever, so protect the key and rotate secrets that leak.
 Without the key, `direnv allow` prints a warning and the shell loads without the secrets.
 
 ### Dependencies

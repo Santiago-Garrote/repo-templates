@@ -42,7 +42,7 @@ secrets-edit name="env":
     #!/usr/bin/env bash
     set -euo pipefail
     key="${AGE_KEY_FILE:-$HOME/.config/age/key.txt}"
-    [ -r "$key" ] || { echo "no age key at $key: run 'just secrets-restore' in ~/.dotfiles" >&2; exit 1; }
+    [ -r "$key" ] || { echo "no age key at $key: create one with 'age-keygen -o $key'" >&2; exit 1; }
     mkdir -p secrets
     [ -f secrets/recipients.txt ] || age-keygen -y "$key" > secrets/recipients.txt
     cd secrets
@@ -53,7 +53,7 @@ secrets-add-file path:
     #!/usr/bin/env bash
     set -euo pipefail
     key="${AGE_KEY_FILE:-$HOME/.config/age/key.txt}"
-    [ -r "$key" ] || { echo "no age key at $key: run 'just secrets-restore' in ~/.dotfiles" >&2; exit 1; }
+    [ -r "$key" ] || { echo "no age key at $key: create one with 'age-keygen -o $key'" >&2; exit 1; }
     git check-ignore -q -- "{{path}}" || { echo "{{path}} is not gitignored: add it to .gitignore first" >&2; exit 1; }
     mkdir -p "secrets/files/$(dirname "{{path}}")"
     [ -f secrets/recipients.txt ] || age-keygen -y "$key" > secrets/recipients.txt
