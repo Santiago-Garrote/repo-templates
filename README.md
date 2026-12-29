@@ -59,15 +59,17 @@ a GitHub App token so the release PR and the tag trigger workflows (the default 
 ### Secrets
 
 Everything a repo needs that is not in git (an `.env`, a credential file) is committed **encrypted** under `secrets/`,
-so deleting the repo, cloning it and running `direnv allow` brings it all back. It is encrypted to one master age key
+so deleting the repo, cloning it and running `direnv allow` brings it all back. It is encrypted with [agenix](https://github.com/ryantm/agenix) to one master age key
 (managed by `~/.dotfiles/scripts/bootstrap`); `.envrc` runs `use secrets`, a direnv function from the dotfiles that is a
 no-op on a machine without it.
 
 - `secrets/env.age`: dotenv text (`KEY="value"`), exported into the environment, never written to disk.
   `just secrets-edit` creates or edits it.
+  Without a terminal it reads the secret from stdin: `printf "KEY=v\n" | just secrets-edit`.
 - `secrets/files/<path>.age`: restored to `<path>` (mode 600) when `<path>` is gitignored. `just secrets-add-file <path>`.
 - `just secrets-rekey` re-encrypts everything after the master key changes.
-- `secrets/recipients.txt` holds the **public** key and is committed.
+- `secrets/recipients.txt` holds the **public** key and is committed; `secrets/agenix-rules.nix` reads it. The files are
+  plain age files, so `age -d` and the dotfiles `use secrets` helper decrypt them.
 
 This repo may be public: the ciphertext stays in git history forever, so the master key passphrase must be strong.
 Without the key, `direnv allow` prints a warning and the shell loads without the secrets.
@@ -101,20 +103,24 @@ common/                 shared by every language, written once
   .github/              workflows, setup-nix action, ruleset
   renovate.json, .envrc, .release-please-manifest.json
   common.just           default, fmt, fmt-check, build, gh-setup
-  nix/common.nix        flake-parts module: treefmt, git-hooks, base dev shell
+  secrets/agenix-rules.nix  encrypts every secrets/**/*.age to secrets/recipients.txt
+module/                 the shared flake (`?dir=module`): treefmt, git-hooks, agenix, base dev shell
 languages/<lang>/       only what differs
   justfile              `import 'common.just'` + lint, test, run
-  flake.nix             package, toolchain, language formatters/hooks
+  flake.nix             inputs: nixpkgs, flake-parts, common; adds package, toolchain, formatters/hooks
   release-please-config.json, sources, lockfiles
 ```
 
-The scaffolder (`flake.nix`) copies `common/`, then the language on top, and merges `.gitignore` entries. Derivation-backed
+The scaffolder (`flake.nix`) copies `common/`, then the language on top, and merges `.gitignore` entries. The Nix
+logic is not copied: a scaffolded `flake.nix` depends on `module/` as its `common` input, so improvements reach existing
+repos with `nix flake update common` (Renovate opens that PR). To test a local change, lock with
+`nix flake lock --override-input common path:/path/to/repo-templates/module`. Derivation-backed
 `templates` are rejected by pure evaluation, so `nix flake init -t` is not used.
 
 ## Add a language
 
-1. Create `languages/<lang>/` with a `flake.nix` that imports `./nix/common.nix`, defines `packages.default`, adds its
-   treefmt programs and hooks, and extends `devShells.base`.
+1. Create `languages/<lang>/` with a `flake.nix` that imports `inputs.common.flakeModules.default`, defines
+   `packages.default`, adds its treefmt programs and hooks, and extends `devShells.base`.
 2. Add a `justfile` that starts with `import 'common.just'` and defines `lint`, `test` and `run`.
 3. Add `release-please-config.json` (set `release-type`, keep `"include-component-in-tag": false`) and a `.gitignore`.
 4. Make sure a fresh scaffold is a fixed point: `just fmt` should change nothing.
