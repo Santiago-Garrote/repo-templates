@@ -3,6 +3,17 @@
 Nix-ready project scaffolding. Every language gets the same CI/CD, hooks, branch rules and task API; a language only
 changes what the `just` commands run.
 
+## Prerequisites
+
+- **Nix** with flakes enabled (`experimental-features = nix-command flakes`). Linux is what this is tested on; macOS is
+  declared in the flakes but untested. On Windows use WSL.
+- **git** and a GitHub account. Everything else (`just`, `gh`, `age`, `agenix`, the language toolchain) comes from the
+  project's dev shell.
+- **direnv** with nix-direnv is recommended: `.envrc` runs `use flake` and decrypts secrets on `direnv allow`. Without it
+  use `nix develop -c just <recipe>`.
+- **`gh auth login`** before `just gh-setup`, with admin rights on the repo.
+- Branch rulesets need a **public repo or GitHub Pro**; `just gh-setup` tells you if they are unavailable.
+
 ## Use it
 
 ```bash
