@@ -59,6 +59,10 @@ release-please reads.
 release-please opens a release PR from conventional commits. Merging it tags `vX.Y.Z`, which triggers `cd.yml`. It uses
 a GitHub App token so the release PR and the tag trigger workflows (the default `GITHUB_TOKEN` does not).
 
+The app is optional. Without one, `just gh-setup` falls back to `GITHUB_TOKEN`: releases still work, but the release PR
+does not run CI and the tag does not trigger `cd.yml`, so deploy it by hand or create the app later and re-run
+`just gh-setup`. In that mode the ruleset lets repository admins merge the release PR past `ci-ok`.
+
 ### Secrets
 
 Everything a repo needs that is not in git (an `.env`, a credential file) is committed **encrypted** under `secrets/`,
@@ -86,6 +90,8 @@ Without the key, `direnv allow` prints a warning and the shell loads without the
 
 ## One-time setup (per machine/account)
 
+Optional, but recommended for releases (see "Releases"):
+
 1. Create a GitHub App (Settings → Developer settings → GitHub Apps): no webhook, repository permissions
    **Contents: read & write** and **Pull requests: read & write**, installable on your account only. Generate a private
    key and install the app on all repositories.
@@ -99,7 +105,7 @@ Without the key, `direnv allow` prints a warning and the shell loads without the
 
 `just gh-setup` reads that file (or the same variables from the environment), stores them as the
 `RELEASE_APP_ID` variable and `RELEASE_APP_PRIVATE_KEY` secret, and creates or updates the ruleset. It is safe to
-re-run. The first `release` run on a fresh repo fails because it starts before the credentials exist; later runs work.
+re-run. The `release` workflow stays skipped until `gh-setup` has run, so a fresh repo does not start red.
 
 ## Layout
 

@@ -20,16 +20,29 @@ gh-setup:
     set -euo pipefail
     # shellcheck disable=SC1090
     [ -f "${REPO_TEMPLATES_ENV:-$HOME/.config/repo-templates/env}" ] && . "${REPO_TEMPLATES_ENV:-$HOME/.config/repo-templates/env}"
-    : "${RELEASE_APP_ID:?set RELEASE_APP_ID}"
-    [ -f "${RELEASE_APP_KEY_FILE:-}" ] || { echo "RELEASE_APP_KEY_FILE must point to the app .pem" >&2; exit 1; }
-    gh variable set RELEASE_APP_ID --body "$RELEASE_APP_ID"
-    gh secret set RELEASE_APP_PRIVATE_KEY < "$RELEASE_APP_KEY_FILE"
+    rules=.github/rulesets/main.json
+    if [ -n "${RELEASE_APP_ID:-}" ]; then
+      [ -f "${RELEASE_APP_KEY_FILE:-}" ] || { echo "RELEASE_APP_KEY_FILE must point to the app .pem" >&2; exit 1; }
+      gh variable set RELEASE_APP_ID --body "$RELEASE_APP_ID"
+      gh secret set RELEASE_APP_PRIVATE_KEY < "$RELEASE_APP_KEY_FILE"
+    else
+      echo "RELEASE_APP_ID is not set: releases will use GITHUB_TOKEN." >&2
+      echo "  Release PRs will not run CI and tags will not trigger cd.yml (see README, 'Releases')." >&2
+      gh api -X PUT repos/{owner}/{repo}/actions/permissions/workflow \
+        -f default_workflow_permissions=write -F can_approve_pull_request_reviews=true >/dev/null
+      # Without CI on the release PR, ci-ok never passes: let repository admins merge it past the ruleset.
+      rules=$(mktemp)
+      trap 'rm -f "$rules"' EXIT
+      sed 's|"enforcement": "active",|&\n  "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request"}],|' \
+        .github/rulesets/main.json > "$rules"
+    fi
     id=$(gh api repos/{owner}/{repo}/rulesets --jq '.[] | select(.name=="main") | .id')
     if [ -n "$id" ]; then
-      gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input .github/rulesets/main.json >/dev/null
+      gh api -X PUT "repos/{owner}/{repo}/rulesets/$id" --input "$rules" >/dev/null
     else
-      gh api -X POST repos/{owner}/{repo}/rulesets --input .github/rulesets/main.json >/dev/null
+      gh api -X POST repos/{owner}/{repo}/rulesets --input "$rules" >/dev/null
     fi
+    gh variable set REPO_CONFIGURED --body true
     echo "repo configured"
 
 # Secrets are committed encrypted with agenix to the master age key (see README, "Secrets").
