@@ -7,5 +7,8 @@ on:
 jobs:
   release:
     if: vars.REPO_CONFIGURED == 'true'
+    permissions:
+      contents: write
+      pull-requests: write
     uses: ./.github/workflows/_release.yml
     secrets: inherit
