@@ -18,7 +18,7 @@ changes what the `just` commands run.
 
 ```bash
 mkdir my-app && cd my-app && git init -b main
-nix run github:Santiago-Garrote/repo-templates -- rust    # or: typescript
+nix run github:Santiago-Garrote/repo-templates -- rust    # or: typescript, go
 git add -A && git commit -m "chore: initial commit"
 gh repo create my-app --public --source . --push           # push BEFORE gh-setup
 nix develop -c just gh-setup                               # branch ruleset + release app credentials
