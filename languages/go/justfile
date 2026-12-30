@@ -1,0 +1,10 @@
+import 'common.just'
+
+lint:
+    go vet ./...
+
+test:
+    go test ./...
+
+run *args:
+    go run . {{args}}
