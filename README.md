@@ -5,8 +5,8 @@ changes what the `just` commands run.
 
 ## Prerequisites
 
-- **Nix** with flakes enabled (`experimental-features = nix-command flakes`). Linux is what this is tested on; macOS is
-  declared in the flakes but untested. On Windows use WSL.
+- **Nix** with flakes enabled (`experimental-features = nix-command flakes`) on **x86_64 Linux**, the only platform
+  supported. On Windows use WSL.
 - **git** and a GitHub account. Everything else (`just`, `gh`, `age`, `agenix`, the language toolchain) comes from the
   project's dev shell.
 - **direnv** with nix-direnv is recommended: `.envrc` runs `use flake` and decrypts secrets on `direnv allow`. Without it
