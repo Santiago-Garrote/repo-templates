@@ -1,6 +1,6 @@
-# Shared flake-parts module: formatter, hooks and base dev shell.
-# Languages add their own treefmt programs, hooks, package and dev shell on top.
-{ inputs, ... }:
+# Applied with this flake's own inputs, so consumers only declare `common`.
+{ inputs }:
+{ ... }:
 {
   systems = [
     "x86_64-linux"
@@ -15,7 +15,12 @@
   ];
 
   perSystem =
-    { config, pkgs, ... }:
+    {
+      config,
+      pkgs,
+      system,
+      ...
+    }:
     {
       # One formatter for every file type: `nix fmt` / `just fmt`
       treefmt = {
@@ -40,6 +45,9 @@
       devShells.base = pkgs.mkShell {
         packages = [
           pkgs.just
+          pkgs.age
+          pkgs.gh
+          inputs.agenix.packages.${system}.default
           config.treefmt.build.wrapper
         ];
         shellHook = config.pre-commit.installationScript;

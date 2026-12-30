@@ -21,6 +21,8 @@ jobs:
       - name: Check
         working-directory: ${{ runner.temp }}/proj
         run: |
+          nix flake lock --override-input common "path:$GITHUB_WORKSPACE/module"
+          git add -A
           nix flake check
           nix develop -c just lint
           nix develop -c just test

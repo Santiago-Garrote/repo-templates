@@ -1,9 +1,11 @@
 name: release
 # Facade: no logic, only composes real workflows.
+# Skipped until `just gh-setup` has configured the repo (sets REPO_CONFIGURED).
 on:
   push:
     branches: [main]
 jobs:
   release:
+    if: vars.REPO_CONFIGURED == 'true'
     uses: ./.github/workflows/_release.yml
     secrets: inherit
